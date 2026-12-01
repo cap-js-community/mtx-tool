@@ -14,6 +14,8 @@ const HTTP_ACCEPTED = 202;
 
 const SERVICE_MANAGER_POLL_FREQUENCY_FALLBACK = 6000;
 
+const HANA_CONTAINER_OFFERING_PLAN_NAME = "hana:hdi-shared";
+
 const SENSITIVE_FIELD_NAMES = ["uri"];
 const SENSITIVE_FIELD_MARKERS = ["password", "key"];
 const SENSITIVE_FIELD_HIDDEN_TEXT = "*** show with --reveal ***";
@@ -171,6 +173,13 @@ class ServiceManager {
     return { offeringId: offering.id, offeringName, planId: plan.id, planName };
   }
 
+  async getPlanInfoFromFullName(planFullName) {
+    const match = /^(\S+):(\S+)$/i.exec(planFullName);
+    assert(match !== null, `could not detect form "offering:plan" in "${planFullName}"`);
+    const [, offeringName, planName] = match;
+    return await this.getPlanInfo(offeringName, planName);
+  }
+
   async getInstances({ filterTenantId, filterPlanId, doEnsureUsable = false, doEnsureTenantLabel = false } = {}) {
     let instances = await this.#requestPaginatedGet({
       pathname: "/v2/service_instances",
@@ -309,5 +318,6 @@ class ServiceManager {
 
 module.exports = {
   OPERATION_STATE,
+  HANA_CONTAINER_OFFERING_PLAN_NAME,
   ServiceManager,
 };

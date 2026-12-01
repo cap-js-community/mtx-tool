@@ -23,7 +23,7 @@ const { makeOneTime } = require("../shared/execution-control");
 const { assert } = require("../shared/error");
 const { Logger } = require("../shared/logger");
 const { limiter, FunnelQueue } = require("../shared/funnel");
-const { ServiceManager, OPERATION_STATE } = require("../shared/service-manager");
+const { ServiceManager, OPERATION_STATE, HANA_CONTAINER_OFFERING_PLAN_NAME } = require("../shared/service-manager");
 
 const ENV = Object.freeze({
   SVM_CONCURRENCY: "MTX_SVM_CONCURRENCY",
@@ -42,7 +42,6 @@ const CF_APP_STATE_STARTED = "STARTED";
 
 // NOTE: this label is expected by Service Manager's Java Client
 //   https://mvnrepository.com/artifact/com.sap.cloud.servicemanager/client
-const HANA_CONTAINER_OFFERING_PLAN_NAME = "hana:hdi-shared";
 const HANA_CONTAINER_LABELS = { managing_client_lib: ["instance-manager-client-lib"] };
 
 const logger = Logger.getInstance();
@@ -162,7 +161,7 @@ const _formatInstanceParameters = (value, { doStringify = false } = {}) => {
 
 const _serviceManagerParams = async (context, { filterPlanFullName, filterTenantId, doJsonOutput }) => {
   const svm = await _getServiceManager(context);
-  const planInfo = filterPlanFullName ? await _getPlanInfoFromFullName(context, filterPlanFullName) : undefined;
+  const planInfo = filterPlanFullName ? await svm.getPlanInfoFromFullName(filterPlanFullName) : undefined;
   const filterPlanId = planInfo?.planId;
   const [offerings, plans, instances] = await Promise.all([
     planInfo ? undefined : svm.getOfferings(),
@@ -339,20 +338,10 @@ const _serviceManagerNormalizeBindings = async (
   }
 };
 
-const _getPlanInfoFromFullName = async (context, planFullName) => {
-  const match = /^(\S+):(\S+)$/i.exec(planFullName);
-  assert(
-    match !== null,
-    `could not detect form "offering:plan" or "${SERVICE_PLAN_ALL_IDENTIFIER}" in "${planFullName}"`
-  );
-  const [, offeringName, planName] = match;
-  const svm = await _getServiceManager(context);
-  return await svm.getPlanInfo(offeringName, planName);
-};
-
 async function _resolveBindingsOptions(context, planFullName, tenantId, rawParameters) {
+  const svm = await _getServiceManager(context);
   const doFilterPlanId = planFullName !== SERVICE_PLAN_ALL_IDENTIFIER;
-  const planInfo = doFilterPlanId ? await _getPlanInfoFromFullName(context, planFullName) : undefined;
+  const planInfo = doFilterPlanId ? await svm.getPlanInfoFromFullName(planFullName) : undefined;
   const doFilterTenantId = tenantId !== TENANT_ID_ALL_IDENTIFIER;
   const filterTenantId = doFilterTenantId && tenantId;
   assert(!doFilterTenantId || isValidTenantId(filterTenantId), `argument "${tenantId}" is not a valid tenant id`);
@@ -403,8 +392,9 @@ const _serviceManagerDelete = async (
 };
 
 const serviceManagerDeleteBindings = async (context, [planFullName, tenantId]) => {
+  const svm = await _getServiceManager(context);
   const doFilterPlanId = planFullName !== SERVICE_PLAN_ALL_IDENTIFIER;
-  const filterPlanId = doFilterPlanId && (await _getPlanInfoFromFullName(context, planFullName)).planId;
+  const filterPlanId = doFilterPlanId && (await svm.getPlanInfoFromFullName(planFullName)).planId;
   const doFilterTenantId = tenantId !== TENANT_ID_ALL_IDENTIFIER;
   const filterTenantId = doFilterTenantId && tenantId;
   assert(!doFilterTenantId || isValidTenantId(filterTenantId), `argument "${tenantId}" is not a valid tenant id`);
@@ -416,8 +406,9 @@ const serviceManagerDeleteBindings = async (context, [planFullName, tenantId]) =
 };
 
 const serviceManagerDeleteInstancesAndBindings = async (context, [planFullName, tenantId]) => {
+  const svm = await _getServiceManager(context);
   const doFilterPlanId = planFullName !== SERVICE_PLAN_ALL_IDENTIFIER;
-  const filterPlanId = doFilterPlanId && (await _getPlanInfoFromFullName(context, planFullName)).planId;
+  const filterPlanId = doFilterPlanId && (await svm.getPlanInfoFromFullName(planFullName)).planId;
   const doFilterTenantId = tenantId !== TENANT_ID_ALL_IDENTIFIER;
   const filterTenantId = doFilterTenantId && tenantId;
   assert(!doFilterTenantId || isValidTenantId(filterTenantId), `argument "${tenantId}" is not a valid tenant id`);
