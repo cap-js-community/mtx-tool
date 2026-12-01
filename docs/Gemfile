@@ -7,7 +7,7 @@ ruby "~> 3.3.0"
 
 # NOTE: this fixes the relevant jekyll version
 # https://github.com/github/pages-gem/releases
-gem "github-pages", "~> 232", group: :jekyll_plugins
+gem "github-pages", "~> 233", group: :jekyll_plugins
 
 # https://github.com/just-the-docs/just-the-docs/releases
 gem "just-the-docs", "~> 0.12.0"
